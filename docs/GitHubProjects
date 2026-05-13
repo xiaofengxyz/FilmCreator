@@ -1,3 +1,187 @@
-https://github.com/Forget-C/Jellyfish
-https://github.com/chatfire-AI/huobao-drama
-https://github.com/waooAI/waoowaoo
+# GitHub 项目体验与评估记录
+
+更新时间：2026-05-14  
+本地工作区：`/mnt/d/workplace/FilmCreator`
+
+## 项目链接
+
+- Jellyfish：https://github.com/Forget-C/Jellyfish
+- Huobao Drama：https://github.com/chatfire-AI/huobao-drama
+- waoowaoo：https://github.com/waooAI/waoowaoo
+
+## 为什么当前基线先选 Jellyfish
+
+用户提出的质疑是成立的：如果只看 GitHub 星标和“开箱即用的一键生成感”，Huobao Drama 与 waoowaoo 的吸引力确实更强。2026-05-14 通过 GitHub API 核对到的数据如下：
+
+| 项目 | Stars | Forks | 本地/公开许可状态 | 近期定位 |
+| --- | ---: | ---: | --- | --- |
+| Jellyfish | 3274 | 587 | Apache-2.0 | 面向二开的一体化短剧工作台 |
+| Huobao Drama | 11738 | 2218 | GitHub API 未识别许可；README 徽章显示 CC BY-NC-SA 4.0 | 更偏完整自动化短剧生产 Demo |
+| waoowaoo | 12176 | 2758 | GitHub API 显示 NOASSERTION；本地 `LICENSE` 为 CC BY-NC-SA 4.0 | 更偏工业化全流程 AI 影视 Studio |
+
+选择 Jellyfish 作为 FilmCreator 当前二开基座，不是因为它星标最多，而是因为它更适合“长期可维护的开源二次开发”：
+
+1. 许可风险更低：Jellyfish 是 Apache-2.0。Huobao 与 waoowaoo 当前更接近 CC BY-NC-SA 4.0 口径，NonCommercial 与 ShareAlike 对商业化二开、闭源部署、客户交付都更敏感。
+2. 架构边界更贴合本仓规则：Jellyfish 已经是 FastAPI + React + OpenAPI generated client，`api` / `service` / contracts / generated types 的职责更容易延续。
+3. 本仓已经完成 Jellyfish 基线吸收：根目录 README、后端、前端、站点文档都围绕 Jellyfish 形态推进，继续演进成本最低。
+4. 本地启动依赖更轻：Jellyfish 可用 SQLite + Vite/FastAPI 本地启动；Huobao 需要 FFmpeg 才能完整合成；waoowaoo Docker/MySQL/Redis/MinIO 依赖更重。
+5. 产品完整度不是唯一指标：Huobao 和 waoowaoo 更像“体验完整的产品原型”，Jellyfish 更像“容易拆开继续改的工程基座”。如果目标变成快速复刻一键漫剧体验，应重新评估 Huobao/waoowaoo 的功能实现。
+
+结论：短期体验与功能参考应重点试 Huobao、waoowaoo；长期二开基线仍建议暂时保留 Jellyfish，除非确认后续项目不涉及商业化限制，且愿意接受 Docker-first / 快速迭代代码带来的维护成本。
+
+## 当前本地运行状态
+
+| 项目 | 体验入口 | 后端/辅助入口 | 状态 |
+| --- | --- | --- | --- |
+| Jellyfish | http://localhost:5173 | http://localhost:8000/docs | 已启动；健康检查通过；已预置《午夜轨道》项目、章节、8 个 ready 分镜 |
+| Huobao Drama | http://localhost:3013 | http://localhost:5679/api/v1/health | 已启动；前后端验证通过；已预置《午夜轨道》短剧、第 1 集、8 条分镜 |
+| waoowaoo | http://localhost:13000/zh | Bull Board: http://localhost:13010/admin/queues | 已通过 Docker Compose 启动；已创建本地演示账号与《午夜轨道》项目、剧集、8 条 storyboard/panel |
+
+注意：当前 shell 存在代理环境变量，访问本机服务时建议使用 `curl --noproxy '*'`，否则 `127.0.0.1` 请求可能被代理转发导致超时或 502。
+
+## 案例素材
+
+案例目录：`docs/demo-assets/midnight-orbit/`
+
+- 原创小说：`novel.md`
+- 分镜草案：`storyboard.md`
+- 素材来源与许可：`asset-manifest.md`
+- 图片素材：`assets/images/`
+- 视频素材：`assets/videos/`
+- 轻量漫剧预览页：`output/midnight-orbit-demo.html`
+
+二进制素材已下载到本地，但通过 `docs/demo-assets/.gitignore` 排除提交，避免大体积媒体进入 Git 历史。
+
+## 本次重启后的预置结果
+
+### Jellyfish
+
+- 后端健康检查：`GET http://127.0.0.1:8000/health` 返回 200。
+- 前端入口：`http://localhost:5173` 返回 Vite 页面。
+- 已写入项目：`midnight-orbit` / 《午夜轨道》。
+- 已写入章节：`midnight-orbit-ep1` / 《第1集：不要抬头》。
+- 已写入分镜：8 个 `ready` 状态镜头，并补充镜头详情、关键帧提示词与对白/旁白。
+
+### Huobao Drama
+
+- 后端健康检查：`GET http://127.0.0.1:5679/api/v1/health` 返回 200。
+- 前端入口：`http://localhost:3013` 返回 200。
+- 已写入短剧：《午夜轨道》，ID 为 `1`。
+- 已写入第 1 集：ID 为 `1`，内容为 `novel.md` 全文。
+- 已写入分镜：8 条 storyboards，流水线状态中 `extract_storyboards = done`。
+
+### waoowaoo
+
+- Docker Compose 已启动 `mysql`、`redis`、`minio`、`app`。
+- 页面入口：`http://localhost:13000/zh` 返回 200。
+- Bull Board：`http://localhost:13010/admin/queues` 返回 200。
+- 本地演示账号：`filmcreator_demo` / `FilmCreatorDemo123!`。
+- 已写入项目：《午夜轨道》，项目 ID 为 `116b5a13-8bc1-4b43-8329-5d64b88886fe`。
+- 已写入剧集：`第1集：不要抬头`，episode ID 为 `a54d331c-aed0-4712-be4a-a077e82baae8`。
+- 已写入分镜结构：8 个 clips、8 个 storyboards、8 个 panels。
+
+### 当前仍不能真实出片的原因
+
+- 本机没有 `ffmpeg` 命令，Huobao 的本地单镜头合成与整集合并无法完成。
+- 三个项目均未配置真实文本、图片、视频、TTS 供应商 API Key，因此无法实际调用模型生成图片、视频、配音。
+- 当前已生成的是可离线预览的轻量漫剧 HTML：`docs/demo-assets/midnight-orbit/output/midnight-orbit-demo.html`。
+
+## Jellyfish 体验流程
+
+### 启动
+
+```bash
+cd external/Jellyfish/backend
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+```bash
+cd external/Jellyfish/front
+./node_modules/.bin/vite --host 0.0.0.0 --port 5173
+```
+
+### 建议体验路径
+
+1. 打开 http://localhost:5173。
+2. 先用 Mock 数据浏览项目、章节、资产、分镜工作室、任务中心。
+3. 如需接真实后端，将 `external/Jellyfish/front/.env` 中 `VITE_USE_MOCK=false`，并配置 `VITE_BACKEND_URL=http://127.0.0.1:8000`。
+4. 在项目管理中创建《午夜轨道》，将 `novel.md` 作为章节原文。
+5. 在章节准备页进行分镜拆解、资产/对白提取与候选确认。
+6. 镜头进入 `ready` 后，进入分镜工作室配置关键帧、参考图、视频参数。
+7. 配置图片/视频模型后再触发生成任务；未配置 API Key 时只能体验流程和 Mock/本地数据。
+
+### 可用 API 预置
+
+```bash
+curl --noproxy '*' -X POST http://127.0.0.1:8000/api/v1/studio/projects \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"midnight-orbit","name":"午夜轨道","description":"都市科幻漫剧体验案例","visual_style":"动漫","style":"动漫科幻","seed":17,"unify_style":true,"progress":0,"default_video_ratio":"9:16","stats":{}}'
+```
+
+```bash
+curl --noproxy '*' -X POST http://127.0.0.1:8000/api/v1/studio/chapters \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"midnight-orbit-ep1","project_id":"midnight-orbit","index":1,"title":"第1集：不要抬头","summary":"怀表倒走，记忆轨道经过城市上空。","raw_text":"将 novel.md 正文粘贴到这里","condensed_text":"","storyboard_count":8,"status":"draft"}'
+```
+
+## Huobao Drama 体验流程
+
+### 启动
+
+```bash
+cd external/huobao-drama/backend
+PORT=5679 npm run dev
+```
+
+```bash
+cd external/huobao-drama/frontend
+npm run dev -- --host 0.0.0.0
+```
+
+### 建议体验路径
+
+1. 打开 http://localhost:3013。
+2. 进入设置页，配置文本、图片、视频、音频供应商 API Key。
+3. 创建短剧《午夜轨道》，总集数设为 1。
+4. 将 `novel.md` 正文粘贴到第 1 集内容。
+5. 使用内置 Agent 顺序执行：小说改写、角色/场景提取、分镜拆解、音色分配、图片提示词生成。
+6. 上传 `asset-manifest.md` 中的图片作为角色/场景/分镜参考。
+7. 生成分镜图、图生视频、TTS，再执行单镜头合成与整集拼接。
+
+### 当前阻塞点
+
+- 当前机器没有 `ffmpeg` 命令，Huobao 的本地视频合成步骤会受影响。
+- 未在仓库配置真实 AI API Key，因此无法实际调用文本/图片/视频/TTS 供应商完成成片生成。
+
+## waoowaoo 体验流程
+
+### Docker 启动
+
+```bash
+cd external/waoowaoo
+docker compose up -d
+```
+
+当前重启后 Docker Desktop 已可从 WSL 访问，`docker compose up -d` 已成功启动。
+
+### 建议体验路径
+
+1. 打开 http://localhost:13000。
+2. 使用本地演示账号 `filmcreator_demo` / `FilmCreatorDemo123!` 登录，或自行注册新账号。
+3. 在设置中心配置 ByteDance / Google AI Studio / OpenRouter 等供应商 API Key。
+4. 创建《午夜轨道》项目，将 `novel.md` 粘贴为第一集小说文本。
+5. 按流程执行小说拆解、角色/场景抽取、分镜生成、角色与场景图片生成。
+6. 导入 `assets/images/` 作为参考图，必要时上传 `assets/videos/` 作为后期参考素材。
+7. 进入 Video 页面执行一键渲染或分镜级生成。
+
+### 当前阻塞点
+
+- waoowaoo 是 Docker-first，完整本地体验依赖 MySQL、Redis、MinIO 与 app 容器。
+- Docker 版已启动；继续生成图片/视频/配音前仍需要在设置中心配置真实供应商 API Key。
+
+## 体验对比建议
+
+1. 先看 Jellyfish：判断本仓已二开的工程基座是否可继续承载“准备 → 生成”的职责边界。
+2. 再看 Huobao：重点观察“一键自动化流水线”和 Agent 技能组织方式，适合反向吸收成流程编排。
+3. Docker 恢复后看 waoowaoo：重点体验资产一致性、工业化任务队列、视频工作台和渲染链路。
+4. 真正决定基座前，不只看 stars，还要看许可、API 可维护性、模型适配成本、任务系统恢复能力、二开后的发布限制。

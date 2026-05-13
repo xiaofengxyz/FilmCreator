@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>午夜轨道 - 漫剧预览</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background: #080a0f;
+      color: #f4f7fb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(140deg, rgba(4, 11, 20, 0.92), rgba(20, 16, 12, 0.84)),
+        #080a0f;
+    }
+
+    .stage {
+      width: min(420px, 100vw);
+      height: min(760px, 100vh);
+      position: relative;
+      overflow: hidden;
+      background: #090d14;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    .visual {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transform: scale(1.04);
+      transition: opacity 520ms ease, transform 900ms ease;
+    }
+
+    .visual.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .shade {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(5, 9, 14, 0.16), rgba(5, 9, 14, 0.84)),
+        linear-gradient(90deg, rgba(0, 180, 255, 0.2), rgba(255, 132, 49, 0.14));
+      pointer-events: none;
+    }
+
+    .caption {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 92px;
+      display: grid;
+      gap: 10px;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    .caption h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .caption p {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.55;
+      color: #eef5ff;
+    }
+
+    .toolbar {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 22px;
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      align-items: center;
+      gap: 14px;
+    }
+
+    button {
+      width: 44px;
+      height: 44px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(10, 16, 24, 0.72);
+      color: #fff;
+      cursor: pointer;
+      font-size: 22px;
+    }
+
+    .progress {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+    }
+
+    .bar {
+      width: 0;
+      height: 100%;
+      background: linear-gradient(90deg, #58c7ff, #ffb15c);
+      transition: width 260ms ease;
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" aria-label="午夜轨道漫剧预览">
+    <img class="visual active" src="../assets/images/rainy-night-kolkata.jpg" alt="雨夜街景" />
+    <img class="visual" src="../assets/images/old-room-panorama.jpg" alt="旧档案室" />
+    <img class="visual" src="../assets/images/vlt-twilight.jpg" alt="天文台望远镜" />
+    <img class="visual" src="../assets/images/neon-rain-street-1948.jpg" alt="霓虹雨夜街面" />
+    <video class="visual" src="../assets/videos/raindrops-window.webm" muted loop playsinline></video>
+    <video class="visual" src="../assets/videos/city-at-night.webm" muted loop playsinline></video>
+    <div class="shade"></div>
+    <section class="caption">
+      <h1 id="shotTitle">雨夜旧城</h1>
+      <p id="shotText">雨下到第七个小时，旧城的霓虹像被水洗开的墨。</p>
+    </section>
+    <nav class="toolbar" aria-label="预览控制">
+      <button type="button" id="prevBtn" aria-label="上一镜">‹</button>
+      <div class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+      <button type="button" id="nextBtn" aria-label="下一镜">›</button>
+    </nav>
+  </main>
+
+  <script>
+    const shots = [
+      { media: 0, title: '雨夜旧城', text: '雨下到第七个小时，旧城的霓虹像被水洗开的墨。' },
+      { media: 1, title: '异常录像', text: '黑匣子只剩雪花点，却反复说：午夜零点十七分，不要抬头。' },
+      { media: 4, title: '倒走怀表', text: '银色怀表开始倒走，每退一步，档案馆的灯就暗一分。' },
+      { media: 2, title: '废弃天文台', text: '周岚说，城市上空有第二个月亮，但它不是月亮，是一列车。' },
+      { media: 3, title: '时间停格', text: '零点十七分，雨滴悬在半空，霓虹停在闪烁的一瞬。' },
+      { media: 5, title: '记忆回流', text: '所有被遗忘的影像从城市窗户里亮起，像星光重新找到轨道。' },
+    ];
+
+    const visuals = Array.from(document.querySelectorAll('.visual'));
+    const titleElement = document.getElementById('shotTitle');
+    const textElement = document.getElementById('shotText');
+    const barElement = document.getElementById('bar');
+    let currentIndex = 0;
+
+    /**
+     * Updates the active media layer and caption for the selected shot.
+     * Pausing inactive videos keeps browser resource use predictable during review.
+     */
+    function renderShot(nextIndex) {
+      currentIndex = (nextIndex + shots.length) % shots.length;
+      const shot = shots[currentIndex];
+
+      visuals.forEach((visual, index) => {
+        const isActive = index === shot.media;
+        visual.classList.toggle('active', isActive);
+        if (visual instanceof HTMLVideoElement) {
+          if (isActive) {
+            visual.play().catch(() => undefined);
+          } else {
+            visual.pause();
+          }
+        }
+      });
+
+      titleElement.textContent = shot.title;
+      textElement.textContent = shot.text;
+      barElement.style.width = `${((currentIndex + 1) / shots.length) * 100}%`;
+    }
+
+    /**
+     * Advances to the next shot so the page can be used as a lightweight reel.
+     */
+    function nextShot() {
+      renderShot(currentIndex + 1);
+    }
+
+    /**
+     * Returns to the previous shot for manual review and comparison.
+     */
+    function previousShot() {
+      renderShot(currentIndex - 1);
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', nextShot);
+    document.getElementById('prevBtn').addEventListener('click', previousShot);
+    renderShot(0);
+    setInterval(nextShot, 5200);
+  </script>
+</body>
+</html>
