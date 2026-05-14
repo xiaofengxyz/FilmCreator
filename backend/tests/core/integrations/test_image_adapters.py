@@ -7,6 +7,7 @@ import json
 import httpx
 import pytest
 
+from app.core.integrations.aliyun_bailian.images import AliyunBailianImageApiAdapter
 from app.core.integrations.openai.images import OpenAIImageApiAdapter
 from app.core.integrations.volcengine.images import VolcengineImageApiAdapter
 from app.core.contracts.image_generation import ImageGenerationInput, InputImageRef
@@ -145,6 +146,56 @@ async def test_volcengine_image_adapter_generations(monkeypatch: pytest.MonkeyPa
     assert result.provider == "volcengine"
     assert result.provider_task_id == "task-xyz"
     assert result.images[0].url == "https://volc.example/v.mp4"
+
+
+@pytest.mark.asyncio
+async def test_aliyun_bailian_image_adapter_generations(monkeypatch: pytest.MonkeyPatch) -> None:
+    """百炼图片适配器应提交异步任务并轮询到图片 URL。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            assert request.url.path.endswith("/services/aigc/image-generation/generation")
+            assert request.headers.get("x-dashscope-async") == "enable"
+            payload = json.loads(request.content.decode())
+            assert payload["model"] == "wan2.6-t2i"
+            assert payload["parameters"]["size"] == "960*1696"
+            return httpx.Response(200, json={"output": {"task_id": "img-task-1", "task_status": "PENDING"}})
+        if request.method == "GET":
+            assert request.url.path.endswith("/api/v1/tasks/img-task-1")
+            return httpx.Response(
+                200,
+                json={
+                    "output": {
+                        "task_status": "SUCCEEDED",
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": [{"image": "https://dash.example/image.png"}],
+                                },
+                            }
+                        ],
+                    }
+                },
+            )
+        return httpx.Response(500)
+
+    _patch_httpx_client(monkeypatch, httpx.MockTransport(handler))
+    cfg = ProviderConfig(
+        provider="aliyun_bailian",
+        api_key="sk-test",
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+    )
+    inp = ImageGenerationInput(
+        prompt="百炼图片",
+        model="wan2.6-t2i",
+        target_ratio="9:16",
+        resolution_profile="standard",
+        purpose="video_reference",
+    )
+    result = await AliyunBailianImageApiAdapter().generate(cfg=cfg, inp=inp, timeout_s=30.0)
+    assert result.provider == "aliyun_bailian"
+    assert result.provider_task_id == "img-task-1"
+    assert result.images[0].url == "https://dash.example/image.png"
 
 
 @pytest.mark.asyncio

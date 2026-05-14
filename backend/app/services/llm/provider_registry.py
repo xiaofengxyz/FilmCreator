@@ -95,6 +95,9 @@ def resolve_provider_key_from_name(name: str) -> str:
     # 兼容历史“包含式”命名（如 Doubao Video / bytedance-xxx）。
     if "volc" in alias or "doubao" in alias or "bytedance" in alias:
         return "volcengine"
+    # 阿里百炼常以 DashScope / Qwen / Aliyun 出现在配置名里，统一落到内置 key。
+    if "bailian" in alias or "dashscope" in alias or "aliyun" in alias or "qwen" in alias or "阿里" in alias:
+        return "aliyun_bailian"
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail=f"Unsupported provider name: {name!r}",

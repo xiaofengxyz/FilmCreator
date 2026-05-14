@@ -1,6 +1,6 @@
 # GitHub 项目体验与评估记录
 
-更新时间：2026-05-14  
+更新时间：2026-05-15
 本地工作区：`/mnt/d/workplace/FilmCreator`
 
 ## 项目链接
@@ -33,11 +33,14 @@
 
 | 项目 | 体验入口 | 后端/辅助入口 | 状态 |
 | --- | --- | --- | --- |
-| Jellyfish | http://localhost:5173 | http://localhost:8000/docs | 已启动；前端已切到真实后端；已预置《午夜轨道》项目、章节、8 个 ready 分镜 |
-| Huobao Drama | http://localhost:3013 | http://localhost:5679/api/v1/health | 已启动；前后端验证通过；已预置《午夜轨道》短剧、第 1 集、8 条分镜 |
-| waoowaoo | http://localhost:13000/zh | Bull Board: http://localhost:13010/admin/queues | 已通过 Docker Compose 启动；已创建本地演示账号与《午夜轨道》项目、剧集、8 条 storyboard/panel |
+| 根 FilmCreator / Jellyfish 基线 | 待按根 `backend` / `front` 启动 | 根 OpenAPI：`/docs` | 已接入阿里百炼 provider / image / video adapter；已写入《午夜轨道》3 集成片数据 |
+| Jellyfish | http://localhost:18732 | http://localhost:18731/docs | 已通过 `tmux` 启动；前端已切到真实后端；已预置《午夜轨道》项目、章节、8 个 ready 分镜 |
+| Huobao Drama | http://localhost:18742 | http://localhost:18741/api/v1/health | 已通过 `tmux` 启动；前后端验证通过；已预置《午夜轨道》短剧，并已挂载 3 集本地成片 |
+| waoowaoo | http://localhost:18751/zh | Bull Board: http://localhost:18752/admin/queues | 已通过独立 Docker Compose override 启动；已创建本地演示账号与《午夜轨道》项目，并已写入 3 集 editor output |
 
 注意：当前 shell 存在代理环境变量，访问本机服务时建议使用 `curl --noproxy '*'`，否则 `127.0.0.1` 请求可能被代理转发导致超时或 502。
+
+本次重启刻意避开常用端口：Jellyfish 使用 `18731/18732`，Huobao Drama 使用 `18741/18742`，waoowaoo 使用 `18751/18752`，其 MySQL / Redis / MinIO 分别使用 `18753`、`18754`、`18755/18756`。旧的 `waoowaoo-*` 容器仍保留在 `13000/13010/13306/16379/19000/19001`，本次体验栈使用 `filmcreator-waoowaoo-*` 容器与独立数据卷。
 
 ## 案例素材
 
@@ -49,60 +52,87 @@
 - 图片素材：`assets/images/`
 - 视频素材：`assets/videos/`
 - 轻量漫剧预览页：`output/midnight-orbit-demo.html`
+- 本地成片输出：`output/videos/midnight-orbit-episode-01.mp4`、`output/videos/midnight-orbit-episode-02.mp4`、`output/videos/midnight-orbit-episode-03.mp4`
+- 成片清单：`output/videos/manifest.md`
 
-二进制素材已下载到本地，但通过 `docs/demo-assets/.gitignore` 排除提交，避免大体积媒体进入 Git 历史。
+原始图片 / 视频素材通过 `docs/demo-assets/.gitignore` 排除提交，避免大体积媒体进入 Git 历史；本次 3 集样片体积较小，保留为可验证的本地成片产物。
+
+## 2026-05-15 百炼与出片更新
+
+- `ffmpeg` 与 `ffprobe` 已确认可用。
+- 根项目已新增阿里百炼 text / image / video 适配与默认模型配置脚本。
+- 根项目 `backend/jellyfish.db` 已写入：
+  - `qwen3.6-flash` 文本默认模型
+  - `wan2.6-t2i` 图片默认模型
+  - `wan2.6-i2v-flash` 视频默认模型
+- Huobao `ai_service_configs` 已写入百炼文本、图片、视频配置。
+- waoowaoo `filmcreator_demo` 已配置百炼文本、视频、TTS 模型。
+- 百炼真实文本调用：
+  - `qwen3.5-flash` 成功，结果在 `docs/demo-assets/midnight-orbit/output/bailian-production-note.md`。
+  - `qwen3.6-flash` 当前返回 `AllocationQuota.FreeTierOnly`，需要账号侧关闭“仅免费额度”或切换模型。
+- 已运行 `python3 scripts/produce_midnight_orbit_videos.py`，生成 3 集 `720x1280` H.264 MP4，每集约 18 秒。
+- 三集成片已写入：
+  - 根项目：`projects / chapters / shots / files / timeline_clips`
+  - Huobao：`episodes / storyboards / video_merges`
+  - waoowaoo：`novel_promotion_episodes / video_editor_projects / novel_promotion_panels`
+- Huobao 静态 URL 已返回 `HTTP/1.1 200 OK` 与 `content-type: video/mp4`：
+  - `http://127.0.0.1:18741/static/filmcreator/midnight-orbit/episode-01.mp4`
+  - `http://127.0.0.1:18741/static/filmcreator/midnight-orbit/episode-02.mp4`
+  - `http://127.0.0.1:18741/static/filmcreator/midnight-orbit/episode-03.mp4`
 
 ## 本次重启后的预置结果
 
 ### Jellyfish
 
-- 后端健康检查：`GET http://127.0.0.1:8000/health` 返回 200。
-- 前端入口：`http://localhost:5173` 返回 Vite 页面；`external/Jellyfish/front/.env` 已设为 `VITE_USE_MOCK=false` 与 `VITE_BACKEND_URL=http://127.0.0.1:8000`。
+- 后端健康检查：`GET http://127.0.0.1:18731/health` 返回 200。
+- 前端入口：`http://localhost:18732` 返回 Vite 页面；`external/Jellyfish/front/.env` 已设为 `VITE_USE_MOCK=false` 与 `VITE_BACKEND_URL=http://127.0.0.1:18731`。
+- `external/Jellyfish/backend/.env` 已设置 `CORS_ORIGINS=http://localhost:18732,http://127.0.0.1:18732`，并将 SQLite `DATABASE_URL` 固定为绝对路径，避免后台启动时相对路径解析失败。
 - 已写入项目：`midnight-orbit` / 《午夜轨道》。
 - 已写入章节：`midnight-orbit-ep1` / 《第1集：不要抬头》。
 - 已写入分镜：8 个 `ready` 状态镜头，并补充镜头详情、关键帧提示词与对白/旁白。
 
 ### Huobao Drama
 
-- 后端健康检查：`GET http://127.0.0.1:5679/api/v1/health` 返回 200。
-- 前端入口：`http://localhost:3013` 返回 200。
+- 后端健康检查：`GET http://127.0.0.1:18741/api/v1/health` 返回 200。
+- 前端入口：`http://localhost:18742` 返回 200。Nuxt 首次请求可能需要十几秒预热，后续访问正常。
+- 已将后端 CORS 改为读取 `HUOBAO_CORS_ORIGINS`，前端 Nuxt 代理改为读取 `NUXT_BACKEND_URL`，避免固定在 `3013/5679`。
 - 已写入短剧：《午夜轨道》，ID 为 `1`。
 - 已写入第 1 集：ID 为 `1`，内容为 `novel.md` 全文。
 - 已写入分镜：8 条 storyboards，流水线状态中 `extract_storyboards = done`。
 
 ### waoowaoo
 
-- Docker Compose 已启动 `mysql`、`redis`、`minio`、`app`。
-- 页面入口：`http://localhost:13000/zh` 返回 200。
-- Bull Board：`http://localhost:13010/admin/queues` 返回 200。
+- Docker Compose 已通过 `docker-compose.187xx.yml` 启动 `mysql`、`redis`、`minio`、`app`。
+- 页面入口：`http://localhost:18751/zh` 返回 200。
+- Bull Board：`http://localhost:18752/admin/queues` 返回 200。
 - 本地演示账号：`filmcreator_demo` / `FilmCreatorDemo123!`。
-- 已写入项目：《午夜轨道》，项目 ID 为 `116b5a13-8bc1-4b43-8329-5d64b88886fe`。
-- 已写入剧集：`第1集：不要抬头`，episode ID 为 `a54d331c-aed0-4712-be4a-a077e82baae8`。
-- 已写入分镜结构：8 个 clips、8 个 storyboards、8 个 panels。
+- 已写入项目：《午夜轨道》，项目 ID 为 `filmcreator-midnight-orbit`。
+- 已写入剧集：`第1集：不要抬头`，episode ID 为 `filmcreator-midnight-orbit-ep1`。
+- 已写入分镜结构：8 个 clips、8 个 storyboards、8 个 panels、8 个 shots。
+- 项目模型选择已指向阿里百炼：`bailian::qwen3.5-flash`、`bailian::wan2.6-i2v-flash`、`bailian::qwen3-tts-vd-2026-01-26`。
 
-### 当前仍不能真实出片的原因
+### 当前出片状态与外部供应商限制
 
-- 本机没有 `ffmpeg` 命令，Huobao 的本地单镜头合成与整集合并无法完成。
-- 三个项目均未配置真实文本、图片、视频、TTS 供应商 API Key，因此无法实际调用模型生成图片、视频、配音。
-- 当前已生成的是可离线预览的轻量漫剧 HTML：`docs/demo-assets/midnight-orbit/output/midnight-orbit-demo.html`。
+- 当前已经有 3 集可播放本地成片，输出见 `docs/demo-assets/midnight-orbit/output/videos/`。
+- 百炼真实视频任务仍依赖外部模型权限、额度、公网可拉取参考图 URL 和长时间异步任务；本轮先用项目内 `ffmpeg` 链路产出可验证成片，并保留百炼视频 adapter 供后续真实云端任务使用。
 
 ## Jellyfish 体验流程
 
 ### 启动
 
 ```bash
-cd external/Jellyfish/backend
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+tmux new-session -d -s fc-jellyfish-backend \
+  'cd /mnt/d/workplace/FilmCreator/external/Jellyfish/backend && exec uv run uvicorn app.main:app --host 0.0.0.0 --port 18731 >> /mnt/d/workplace/FilmCreator/logs/jellyfish-backend-18731.log 2>&1'
 ```
 
 ```bash
-cd external/Jellyfish/front
-./node_modules/.bin/vite --host 0.0.0.0 --port 5173
+tmux new-session -d -s fc-jellyfish-front \
+  'cd /mnt/d/workplace/FilmCreator/external/Jellyfish/front && exec env VITE_BACKEND_URL=http://127.0.0.1:18731 ./node_modules/.bin/vite --host 0.0.0.0 --port 18732 >> /mnt/d/workplace/FilmCreator/logs/jellyfish-front-18732.log 2>&1'
 ```
 
 ### 建议体验路径
 
-1. 打开 http://localhost:5173。
+1. 打开 http://localhost:18732。
 2. 当前已连接真实后端，可直接查看已预置的《午夜轨道》项目。
 3. 在项目详情中查看《第1集：不要抬头》与 8 个 ready 分镜。
 4. 进入分镜工作室配置关键帧、参考图、视频参数。
@@ -111,13 +141,13 @@ cd external/Jellyfish/front
 ### 可用 API 预置
 
 ```bash
-curl --noproxy '*' -X POST http://127.0.0.1:8000/api/v1/studio/projects \
+curl --noproxy '*' -X POST http://127.0.0.1:18731/api/v1/studio/projects \
   -H 'Content-Type: application/json' \
   -d '{"id":"midnight-orbit","name":"午夜轨道","description":"都市科幻漫剧体验案例","visual_style":"动漫","style":"动漫科幻","seed":17,"unify_style":true,"progress":0,"default_video_ratio":"9:16","stats":{}}'
 ```
 
 ```bash
-curl --noproxy '*' -X POST http://127.0.0.1:8000/api/v1/studio/chapters \
+curl --noproxy '*' -X POST http://127.0.0.1:18731/api/v1/studio/chapters \
   -H 'Content-Type: application/json' \
   -d '{"id":"midnight-orbit-ep1","project_id":"midnight-orbit","index":1,"title":"第1集：不要抬头","summary":"怀表倒走，记忆轨道经过城市上空。","raw_text":"将 novel.md 正文粘贴到这里","condensed_text":"","storyboard_count":8,"status":"draft"}'
 ```
@@ -127,18 +157,18 @@ curl --noproxy '*' -X POST http://127.0.0.1:8000/api/v1/studio/chapters \
 ### 启动
 
 ```bash
-cd external/huobao-drama/backend
-PORT=5679 npm run dev
+tmux new-session -d -s fc-huobao-backend \
+  'cd /mnt/d/workplace/FilmCreator/external/huobao-drama/backend && exec env PORT=18741 HUOBAO_CORS_ORIGINS=http://localhost:18742,http://127.0.0.1:18742 npm run dev >> /mnt/d/workplace/FilmCreator/logs/huobao-backend-18741.log 2>&1'
 ```
 
 ```bash
-cd external/huobao-drama/frontend
-npm run dev -- --host 0.0.0.0
+tmux new-session -d -s fc-huobao-front \
+  'cd /mnt/d/workplace/FilmCreator/external/huobao-drama/frontend && exec env NUXT_BACKEND_URL=http://127.0.0.1:18741 ./node_modules/.bin/nuxt dev --host 0.0.0.0 --port 18742 >> /mnt/d/workplace/FilmCreator/logs/huobao-front-18742.log 2>&1'
 ```
 
 ### 建议体验路径
 
-1. 打开 http://localhost:3013。
+1. 打开 http://localhost:18742。
 2. 进入设置页，配置文本、图片、视频、音频供应商 API Key。
 3. 创建短剧《午夜轨道》，总集数设为 1。
 4. 将 `novel.md` 正文粘贴到第 1 集内容。
@@ -157,16 +187,16 @@ npm run dev -- --host 0.0.0.0
 
 ```bash
 cd external/waoowaoo
-docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.187xx.yml -p filmcreator-waoowaoo-187xx up -d
 ```
 
-当前重启后 Docker Desktop 已可从 WSL 访问，`docker compose up -d` 已成功启动。
+当前重启后 Docker Desktop 已可从 WSL 访问，独立 `187xx` 栈已成功启动。
 
 ### 建议体验路径
 
-1. 打开 http://localhost:13000。
+1. 打开 http://localhost:18751。
 2. 使用本地演示账号 `filmcreator_demo` / `FilmCreatorDemo123!` 登录，或自行注册新账号。
-3. 在设置中心配置 ByteDance / Google AI Studio / OpenRouter 等供应商 API Key。
+3. 在设置中心配置阿里百炼 API Key，并优先选择已预置的 Bailian 模型。
 4. 创建《午夜轨道》项目，将 `novel.md` 粘贴为第一集小说文本。
 5. 按流程执行小说拆解、角色/场景抽取、分镜生成、角色与场景图片生成。
 6. 导入 `assets/images/` 作为参考图，必要时上传 `assets/videos/` 作为后期参考素材。

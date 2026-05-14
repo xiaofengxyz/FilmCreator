@@ -8,6 +8,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
+from app.core.integrations.aliyun_bailian.video import AliyunBailianVideoApiAdapter
 from app.core.integrations.openai.video import OpenAIVideoApiAdapter
 from app.core.integrations.volcengine.video import VolcengineVideoApiAdapter
 from app.core.contracts.provider import ProviderConfig
@@ -87,6 +88,48 @@ async def test_volcengine_video_create_and_get(monkeypatch: pytest.MonkeyPatch) 
     meta = await VolcengineVideoApiAdapter().get_contents_task(cfg=cfg, task_id=tid, timeout_s=30.0)
     assert meta["status"] == "succeeded"
     assert meta["content"]["video_url"] == "https://v.example/out.mp4"
+
+
+@pytest.mark.asyncio
+async def test_aliyun_bailian_video_create_and_get(monkeypatch: pytest.MonkeyPatch) -> None:
+    """百炼视频适配器应提交 DashScope 异步任务并读取视频 URL。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            assert request.url.path.endswith("/services/aigc/video-generation/video-synthesis")
+            assert request.headers.get("x-dashscope-async") == "enable"
+            payload = json.loads(request.content.decode())
+            assert payload["model"] == "wan2.6-i2v-flash"
+            assert payload["input"]["img_url"].startswith("data:image/")
+            assert payload["parameters"]["resolution"] == "720P"
+            return httpx.Response(200, json={"output": {"task_id": "bl-task-1", "task_status": "PENDING"}})
+        if request.method == "GET":
+            assert request.url.path.endswith("/api/v1/tasks/bl-task-1")
+            return httpx.Response(
+                200,
+                json={"output": {"task_status": "SUCCEEDED", "video_url": "https://dash.example/out.mp4"}},
+            )
+        return httpx.Response(500)
+
+    _patch_httpx_client(monkeypatch, httpx.MockTransport(handler))
+    cfg = ProviderConfig(
+        provider="aliyun_bailian",
+        api_key="sk-test",
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+    )
+    inp = VideoGenerationInput.model_validate(
+        {
+            "prompt": "雨夜街道",
+            "ratio": "9:16",
+            "seconds": 5,
+            "model": "wan2.6-i2v-flash",
+            "first_frame_base64": "abc",
+        }
+    )
+    task_id = await AliyunBailianVideoApiAdapter().create_video(cfg=cfg, input_=inp, timeout_s=30.0)
+    assert task_id == "bl-task-1"
+    meta = await AliyunBailianVideoApiAdapter().get_video_task(cfg=cfg, task_id=task_id, timeout_s=30.0)
+    assert meta["output"]["video_url"] == "https://dash.example/out.mp4"
 
 
 def test_video_input_seed_bounds_validation() -> None:

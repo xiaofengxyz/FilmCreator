@@ -43,6 +43,13 @@ def register_video_model_capability(
 
         register_openai_video_capability(model_prefix=model_prefix, capability=capability)
         return
+    if provider == "aliyun_bailian":
+        from app.core.integrations.aliyun_bailian.video_capabilities import (
+            register_aliyun_bailian_video_capability,
+        )
+
+        register_aliyun_bailian_video_capability(model_prefix=model_prefix, capability=capability)
+        return
     from app.core.integrations.volcengine.video_capabilities import register_volcengine_video_capability
 
     register_volcengine_video_capability(model_prefix=model_prefix, capability=capability)
@@ -50,15 +57,22 @@ def register_video_model_capability(
 
 def clear_video_model_capability_overrides(*, provider: ProviderKey | None = None) -> None:
     """兼容入口：清空能力覆盖；供测试或重置场景使用。"""
+    from app.core.integrations.aliyun_bailian.video_capabilities import (
+        clear_aliyun_bailian_video_capability_overrides,
+    )
     from app.core.integrations.openai.video_capabilities import clear_openai_video_capability_overrides
     from app.core.integrations.volcengine.video_capabilities import clear_volcengine_video_capability_overrides
 
     if provider is None:
         clear_openai_video_capability_overrides()
         clear_volcengine_video_capability_overrides()
+        clear_aliyun_bailian_video_capability_overrides()
         return
     if provider == "openai":
         clear_openai_video_capability_overrides()
+        return
+    if provider == "aliyun_bailian":
+        clear_aliyun_bailian_video_capability_overrides()
         return
     clear_volcengine_video_capability_overrides()
 
@@ -68,9 +82,45 @@ def resolve_video_capability(*, provider: ProviderKey, model: str | None) -> Vid
         from app.core.integrations.openai.video_capabilities import resolve_openai_video_capability
 
         return resolve_openai_video_capability(model)
+    if provider == "aliyun_bailian":
+        from app.core.integrations.aliyun_bailian.video_capabilities import (
+            resolve_aliyun_bailian_video_capability,
+        )
+
+        return resolve_aliyun_bailian_video_capability(model)
     from app.core.integrations.volcengine.video_capabilities import resolve_volcengine_video_capability
 
     return resolve_volcengine_video_capability(model)
+
+
+def infer_ratio_from_size(value: str | None) -> str | None:
+    """从比例字符串或 WxH 分辨率推断标准视频比例。"""
+    raw = (value or "").strip().lower()
+    if not raw:
+        return None
+    if raw in ALLOWED_RATIOS:
+        return raw
+    delimiter = "x" if "x" in raw else "*" if "*" in raw else ""
+    if not delimiter:
+        return None
+    try:
+        width_text, height_text = raw.split(delimiter, 1)
+        width = int(width_text.strip())
+        height = int(height_text.strip())
+    except ValueError:
+        return None
+    if width <= 0 or height <= 0:
+        return None
+    ratio = width / height
+    candidates = {
+        "16:9": 16 / 9,
+        "4:3": 4 / 3,
+        "1:1": 1,
+        "3:4": 3 / 4,
+        "9:16": 9 / 16,
+        "21:9": 21 / 9,
+    }
+    return min(candidates, key=lambda key: abs(candidates[key] - ratio))
 
 
 def resolve_effective_ratio(input_: VideoGenerationInput) -> str | None:

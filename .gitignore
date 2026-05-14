@@ -162,6 +162,7 @@ venv/
 htmlcov/
 .jellyfish.db
 jellyfish.db
+backend/generated_outputs/
 
 # Keep upstream evaluation clones outside the main repository history.
 external/

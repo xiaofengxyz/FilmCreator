@@ -149,9 +149,9 @@ async def test_create_model_rejects_unsupported_category_for_provider() -> None:
         await create_provider(
             db,
             body=ProviderCreate(
-                id="p-bailian",
-                name="阿里百炼",
-                base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+                id="p-volc",
+                name="火山引擎",
+                base_url="https://ark.cn-beijing.volces.com/api/v3",
                 api_key="k",
             ),
         )
@@ -160,14 +160,14 @@ async def test_create_model_rejects_unsupported_category_for_provider() -> None:
             await create_model(
                 db,
                 body=ModelCreate(
-                    id="m-video-invalid",
-                    name="qwen-vl-video",
-                    category=ModelCategoryKey.video,
-                    provider_id="p-bailian",
+                    id="m-text-invalid",
+                    name="doubao-text",
+                    category=ModelCategoryKey.text,
+                    provider_id="p-volc",
                 ),
             )
         assert exc_info.value.status_code == 400
-        assert "does not support category=video" in str(exc_info.value.detail)
+        assert "does not support category=text" in str(exc_info.value.detail)
     await engine.dispose()
 
 
@@ -187,18 +187,18 @@ async def test_update_model_rejects_switch_to_unsupported_provider_category_comb
         await create_provider(
             db,
             body=ProviderCreate(
-                id="p-bailian",
-                name="阿里百炼",
-                base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+                id="p-volc",
+                name="火山引擎",
+                base_url="https://ark.cn-beijing.volces.com/api/v3",
                 api_key="k",
             ),
         )
         await create_model(
             db,
             body=ModelCreate(
-                id="m-video-ok",
-                name="sora",
-                category=ModelCategoryKey.video,
+                id="m-text-ok",
+                name="gpt-4o-mini",
+                category=ModelCategoryKey.text,
                 provider_id="p-openai",
             ),
         )
@@ -206,11 +206,11 @@ async def test_update_model_rejects_switch_to_unsupported_provider_category_comb
         with pytest.raises(HTTPException) as exc_info:
             await update_model(
                 db,
-                model_id="m-video-ok",
-                body=ModelUpdate(provider_id="p-bailian"),
+                model_id="m-text-ok",
+                body=ModelUpdate(provider_id="p-volc"),
             )
         assert exc_info.value.status_code == 400
-        assert "does not support category=video" in str(exc_info.value.detail)
+        assert "does not support category=text" in str(exc_info.value.detail)
     await engine.dispose()
 
 

@@ -28,8 +28,12 @@ def bootstrap_builtin_providers() -> None:
             ProviderSpec(
                 key="aliyun_bailian",
                 display_name="阿里百炼",
-                aliases=("阿里百炼", "aliyun", "bailian", "dashscope"),
-                supported_categories=(ModelCategoryKey.text,),
+                aliases=("阿里百炼", "阿里云百炼", "aliyun", "ali", "bailian", "dashscope", "qwen"),
+                supported_categories=(
+                    ModelCategoryKey.text,
+                    ModelCategoryKey.image,
+                    ModelCategoryKey.video,
+                ),
                 default_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
             ),
         ]
